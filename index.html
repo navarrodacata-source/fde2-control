@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FDE 2 - Control de lotes</title>
+<meta name="theme-color" content="#161616">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--bg:#f4f3ee;--card:#fff;--tx:#1a1a18;--tx2:#5f5e5a;--bd:#e0ded6;--ok-bg:#e3f2d8;--ok-tx:#27500a;--no-bg:#fbe4e4;--no-tx:#8c1f1f;--wa-bg:#fdf0d6;--wa-tx:#6b4408;--btn:#161616;--btn-tx:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#161614;--card:#222220;--tx:#f1efe8;--tx2:#a8a69d;--bd:#3a3935;--ok-bg:#1f3a12;--ok-tx:#bfe29a;--no-bg:#4a1b1b;--no-tx:#f7b9b9;--wa-bg:#42300d;--wa-tx:#f6d58f;--btn:#f1efe8;--btn-tx:#161614}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.wrap{max-width:480px;margin:0 auto;padding:16px}
+h1{font-size:22px;font-weight:600;margin:4px 0 0}
+.sub{color:var(--tx2);font-size:15px;margin:2px 0 16px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px}
+label{display:block;font-size:14px;color:var(--tx2);margin-bottom:6px}
+.row{display:flex;gap:8px}
+input{flex:1;min-width:0;height:56px;font-size:26px;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx)}
+button{height:56px;padding:0 20px;font-size:18px;font-weight:600;border:0;border-radius:10px;background:var(--btn);color:var(--btn-tx);cursor:pointer}
+.err{color:var(--no-tx);font-size:14px;margin:8px 0 0}
+#res{margin-top:16px}
+.estado{border-radius:14px;padding:22px 16px;text-align:center}
+.estado .n{font-size:16px}
+.estado .t{font-size:34px;font-weight:700;line-height:1.1;margin-top:4px}
+.ok{background:var(--ok-bg);color:var(--ok-tx)}
+.no{background:var(--no-bg);color:var(--no-tx)}
+.nf{background:var(--wa-bg);color:var(--wa-tx);border-radius:14px;padding:18px;font-size:17px;text-align:center}
+.perms{margin-top:12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:4px 16px}
+.perm{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 0;border-top:1px solid var(--bd);font-size:18px}
+.perm:first-child{border-top:0}
+.tag{font-size:15px;font-weight:600;padding:5px 12px;border-radius:8px;white-space:nowrap}
+.nota{font-size:14px;color:var(--tx2);margin:12px 4px 0}
+.estadoapp{font-size:12px;color:var(--tx2);text-align:center;margin:20px 0 0}
+.aviso{background:var(--wa-bg);color:var(--wa-tx);font-size:13px;padding:8px 12px;border-radius:8px;margin-bottom:12px}
+.link{background:none;border:0;color:var(--tx2);font-size:12px;height:auto;padding:4px;font-weight:400;text-decoration:underline}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Finca Don Eugenio 2</h1>
+<p class="sub">Control de lotes</p>
+<div id="aviso" class="aviso" style="display:none"></div>
+
+<div id="pantallaClave" class="card" style="display:none">
+<label for="clave">Código de acceso</label>
+<div class="row">
+<input id="clave" type="password" autocomplete="off" placeholder="Código">
+<button id="guardarClave" type="button">Entrar</button>
+</div>
+<p class="err" id="errClave" role="alert"></p>
+</div>
+
+<div id="pantallaBuscar" style="display:none">
+<div class="card">
+<label for="lote">Número de lote</label>
+<div class="row">
+<input id="lote" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="Ej: 27" autocomplete="off">
+<button id="buscar" type="button">Buscar</button>
+</div>
+<p class="err" id="err" role="alert"></p>
+</div>
+<div id="res"></div>
+</div>
+
+<p class="estadoapp" id="estadoapp"></p>
+<p class="estadoapp"><button class="link" id="cambiarClave" type="button" style="display:none">Cambiar código de acceso</button></p>
+</div>
+
+<script>
+var SCRIPT_URL='https://script.google.com/macros/s/AKfycby7_xxTpuYUDLC4QkicvDzz97sysbh9furhblaRUS_QGuZcDDBV2M--tqAvpQzmwqNi/exec';
+var K_CLAVE='fde2_clave', K_DATOS='fde2_datos';
+var datos=null, ultimaCarga=0;
+
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}
+function $(id){return document.getElementById(id)}
+function guardar(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function leer(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function borrar(k){try{localStorage.removeItem(k)}catch(e){}}
+
+function mostrarPantalla(cual){
+  $('pantallaClave').style.display=cual==='clave'?'block':'none';
+  $('pantallaBuscar').style.display=cual==='buscar'?'block':'none';
+  $('cambiarClave').style.display=cual==='buscar'?'inline':'none';
+}
+function aviso(t){var a=$('aviso');if(t){a.textContent=t;a.style.display='block'}else{a.style.display='none'}}
+function estadoApp(){
+  if(!datos){$('estadoapp').textContent='';return}
+  $('estadoapp').textContent='Datos actualizados: '+datos.actualizado;
+}
+
+function cargarCache(){
+  var c=leer(K_DATOS);
+  if(!c)return false;
+  try{datos=JSON.parse(c);return !!(datos&&datos.lotes)}catch(e){return false}
+}
+
+function cargarDatos(){
+  var clave=leer(K_CLAVE)||'';
+  var url=SCRIPT_URL+(clave?'?clave='+encodeURIComponent(clave):'');
+  var ctl=('AbortController' in window)?new AbortController():null;
+  var t=ctl?setTimeout(function(){ctl.abort()},8000):null;
+  return fetch(url,ctl?{signal:ctl.signal}:{}).then(function(r){return r.json()}).then(function(j){
+    if(t)clearTimeout(t);
+    if(j&&j.error){return {denegado:true}}
+    if(!j||!j.lotes)throw new Error('formato');
+    datos=j;ultimaCarga=Date.now();
+    guardar(K_DATOS,JSON.stringify(j));
+    aviso('');estadoApp();
+    return {ok:true};
+  }).catch(function(){
+    if(t)clearTimeout(t);
+    return {offline:true};
+  });
+}
+
+function iniciar(){
+  var clave=leer(K_CLAVE);
+  var tieneCache=cargarCache();
+  if(!clave&&!tieneCache){
+    cargarDatos().then(function(r){
+      if(r.ok){mostrarPantalla('buscar')}
+      else if(r.denegado){mostrarPantalla('clave')}
+      else{aviso('Sin conexión. Conectate a internet para cargar los datos.');mostrarPantalla('clave')}
+    });
+    return;
+  }
+  mostrarPantalla('buscar');
+  if(tieneCache)estadoApp();
+  cargarDatos().then(function(r){
+    if(r.denegado){borrar(K_DATOS);datos=null;estadoApp();mostrarPantalla('clave');$('errClave').textContent='El código cambió. Ingresá el nuevo.'}
+    else if(r.offline){
+      if(tieneCache)aviso('Sin conexión. Se muestran los últimos datos guardados ('+datos.actualizado+').');
+      else{aviso('Sin conexión y sin datos guardados.')}
+    }
+  });
+}
+
+function mostrar(n){
+  var r=$('res');r.textContent='';
+  var d=datos&&datos.lotes[String(n)];
+  if(!d){r.appendChild(el('div','nf','Lote '+n+' no encontrado. Revisá el número.'));return}
+  var b=el('div','estado '+(d.debe?'no':'ok'));
+  b.appendChild(el('div','n','Lote '+n));
+  b.appendChild(el('div','t',d.debe?'DEBE EXPENSAS':'AL DÍA'));
+  r.appendChild(b);
+  var l=el('div','perms');
+  var faltan=[];
+  datos.permisos.forEach(function(nombre){
+    var f=el('div','perm');
+    f.appendChild(el('span','',nombre));
+    var si=!!d.permisos[nombre];
+    if(!si)faltan.push(nombre);
+    f.appendChild(el('span','tag '+(si?'ok':'no'),si?'Autorizado':'No autorizado'));
+    l.appendChild(f);
+  });
+  r.appendChild(l);
+  if(faltan.length===datos.permisos.length)r.appendChild(el('p','nota','Este lote no tiene ningún permiso autorizado.'));
+  else if(faltan.length)r.appendChild(el('p','nota','No autorizado: '+faltan.join(', ')+'.'));
+}
+
+function buscar(){
+  var v=$('lote').value.replace(/\D/g,'');
+  var e=$('err');
+  if(!v){e.textContent='Ingresá un número de lote';$('res').textContent='';return}
+  e.textContent='';
+  var n=parseInt(v,10);
+  if(Date.now()-ultimaCarga>60000&&navigator.onLine!==false){
+    cargarDatos().then(function(r){
+      if(r.denegado){mostrarPantalla('clave');$('errClave').textContent='El código cambió. Ingresá el nuevo.';return}
+      if(r.offline&&datos)aviso('Sin conexión. Se muestran los últimos datos guardados ('+datos.actualizado+').');
+      mostrar(n);
+    });
+  }else mostrar(n);
+}
+
+$('buscar').addEventListener('click',buscar);
+$('lote').addEventListener('keydown',function(ev){if(ev.key==='Enter')buscar()});
+$('lote').addEventListener('input',function(){$('err').textContent=''});
+$('guardarClave').addEventListener('click',function(){
+  var c=$('clave').value.trim();
+  if(!c){$('errClave').textContent='Ingresá el código';return}
+  guardar(K_CLAVE,c);$('errClave').textContent='';
+  cargarDatos().then(function(r){
+    if(r.ok){$('clave').value='';mostrarPantalla('buscar')}
+    else if(r.denegado){borrar(K_CLAVE);$('errClave').textContent='Código incorrecto.'}
+    else{$('errClave').textContent='Sin conexión. Probá de nuevo.'}
+  });
+});
+$('clave').addEventListener('keydown',function(ev){if(ev.key==='Enter')$('guardarClave').click()});
+$('cambiarClave').addEventListener('click',function(){borrar(K_CLAVE);borrar(K_DATOS);datos=null;$('res').textContent='';estadoApp();mostrarPantalla('clave')});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&leer(K_CLAVE)!==null&&Date.now()-ultimaCarga>120000)cargarDatos()});
+
+if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js').catch(function(){})}
+iniciar();
+</script>
+</body>
+</html>
